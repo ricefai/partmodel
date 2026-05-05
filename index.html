@@ -1,0 +1,577 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Particle Model of Matter Simulation</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #0f172a; /* Slate 900 */
+            color: #f8fafc;
+        }
+        canvas {
+            display: block;
+            margin: 0 auto;
+            background: linear-gradient(to bottom, #1e293b, #0f172a);
+            border-radius: 12px;
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.5);
+            border: 1px solid #334155;
+        }
+        /* Custom slider styling */
+        input[type=range] {
+            -webkit-appearance: none;
+            width: 100%;
+            background: transparent;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 24px;
+            width: 24px;
+            border-radius: 50%;
+            background: #ffffff;
+            cursor: pointer;
+            margin-top: -8px;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.3);
+        }
+        
+        /* Temperature track colors */
+        #tempSlider::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 8px;
+            cursor: pointer;
+            background: linear-gradient(to right, #3b82f6, #10b981, #ef4444);
+            border-radius: 4px;
+        }
+
+        /* Piston track colors */
+        #pistonSlider::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 8px;
+            cursor: pointer;
+            background: linear-gradient(to right, #94a3b8, #334155);
+            border-radius: 4px;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-center p-4">
+
+    <div class="max-w-5xl w-full flex flex-col md:flex-row gap-6">
+        
+        <!-- Simulation Canvas Area -->
+        <div class="flex-1 flex flex-col items-center">
+            
+            <!-- Container Shape Toggle -->
+            <div class="flex justify-center gap-2 mb-4 w-full max-w-[600px]">
+                <button id="btnBox" class="flex-1 py-2 bg-slate-800 text-white font-semibold rounded-lg border-2 border-blue-500 shadow-lg transition-colors hover:bg-slate-700 text-sm md:text-base">Square Tank</button>
+                <button id="btnVase" class="flex-1 py-2 bg-slate-800 text-slate-300 font-semibold rounded-lg border-2 border-slate-600 shadow-lg transition-colors hover:bg-slate-700 hover:text-white text-sm md:text-base">V-Tank</button>
+                <button id="btnStar" class="flex-1 py-2 bg-slate-800 text-slate-300 font-semibold rounded-lg border-2 border-slate-600 shadow-lg transition-colors hover:bg-slate-700 hover:text-white text-sm md:text-base">Star Tank</button>
+            </div>
+
+            <div class="relative w-full max-w-[600px]">
+                <canvas id="simCanvas" width="600" height="400"></canvas>
+            </div>
+            
+            <!-- Controls Box -->
+            <div class="w-full max-w-[600px] mt-6 bg-slate-800 p-5 rounded-xl border border-slate-700 shadow-lg flex flex-col md:flex-row gap-6">
+                <!-- Temperature -->
+                <div class="flex-1 border-b md:border-b-0 md:border-r border-slate-600 pb-4 md:pb-0 md:pr-6">
+                    <div class="flex justify-between items-center mb-2">
+                        <span class="text-blue-400 font-semibold text-xs">Cold (Solid)</span>
+                        <span class="text-white font-bold tracking-wider text-sm">HEAT / ENERGY</span>
+                        <span class="text-red-400 font-semibold text-xs">Hot (Gas)</span>
+                    </div>
+                    <input type="range" id="tempSlider" min="0" max="100" value="0" class="w-full mt-2">
+                </div>
+                <!-- Piston -->
+                <div class="flex-1">
+                    <div class="flex justify-between items-center mb-2">
+                        <span class="text-slate-400 font-semibold text-xs">Up</span>
+                        <span class="text-white font-bold tracking-wider text-sm">VOLUME (PISTON)</span>
+                        <span class="text-slate-400 font-semibold text-xs">Compress</span>
+                    </div>
+                    <input type="range" id="pistonSlider" min="0" max="100" value="0" class="w-full mt-2">
+                </div>
+            </div>
+        </div>
+
+        <!-- Info Panel -->
+        <div class="w-full md:w-80 bg-slate-800 p-6 rounded-xl border border-slate-700 shadow-lg flex flex-col h-auto md:h-[530px]">
+            <h1 class="text-2xl font-bold mb-1 bg-clip-text text-transparent bg-gradient-to-r from-blue-400 to-emerald-400">States of Matter</h1>
+            <p class="text-slate-400 text-sm mb-6">Interactive Particle Model</p>
+
+            <div id="stateIndicator" class="mb-4 inline-block px-4 py-2 rounded-lg font-bold text-lg bg-blue-500/20 text-blue-300 border border-blue-500/30 text-center">
+                SOLID
+            </div>
+
+            <div class="flex-1 overflow-y-auto pr-2">
+                <h3 class="font-semibold text-slate-200 mb-2 border-b border-slate-600 pb-1">Particle Behavior:</h3>
+                <ul id="behaviorList" class="space-y-3 text-sm text-slate-300">
+                    <!-- Populated by JS -->
+                </ul>
+            </div>
+
+            <div class="mt-4 p-4 bg-slate-900 rounded-lg text-xs text-slate-400 border border-slate-700">
+                <strong>New:</strong> Use the Piston slider to test compressibility. Notice how a gas can be squeezed into a smaller volume, but solids and liquids cannot!
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        const canvas = document.getElementById('simCanvas');
+        const ctx = canvas.getContext('2d');
+        const tempSlider = document.getElementById('tempSlider');
+        const pistonSlider = document.getElementById('pistonSlider');
+        const stateIndicator = document.getElementById('stateIndicator');
+        const behaviorList = document.getElementById('behaviorList');
+        
+        // Container Buttons
+        const btnBox = document.getElementById('btnBox');
+        const btnVase = document.getElementById('btnVase');
+        const btnStar = document.getElementById('btnStar');
+
+        // Simulation parameters
+        const numParticles = 130;
+        const particleRadius = 6;
+        const containerWidth = 400;
+        const containerHeight = 300;
+        const offsetX = (canvas.width - containerWidth) / 2;
+        const offsetY = canvas.height - containerHeight - 20;
+
+        let particles = [];
+        let temperature = 0; // 0 to 100
+        let currentState = 'solid'; // 'solid', 'liquid', 'gas'
+        let containerShape = 'box'; // 'box', 'vase', 'star'
+        
+        // Piston mechanics
+        let pistonY = offsetY; 
+        let pistonVy = 0; // Added velocity for physics-based piston
+        
+        // Descriptions for UI
+        const stateInfo = {
+            solid: {
+                name: "SOLID",
+                colors: "bg-blue-500/20 text-blue-300 border-blue-500/30",
+                points: [
+                    "Particles are tightly packed together in a regular arrangement.",
+                    "Strong forces of attraction hold them in place.",
+                    "Particles vibrate around fixed positions.",
+                    "Retains a fixed shape, ignoring the container shape.",
+                    "<strong class='text-blue-200'>Incompressible:</strong> Volume cannot be reduced by the piston."
+                ]
+            },
+            liquid: {
+                name: "LIQUID",
+                colors: "bg-emerald-500/20 text-emerald-300 border-emerald-500/30",
+                points: [
+                    "Particles are close together but arrangement is irregular.",
+                    "Forces of attraction are weaker, allowing particles to slide past one another.",
+                    "Takes the shape of the bottom of its container.",
+                    "<strong class='text-emerald-200'>Incompressible:</strong> Volume remains constant under pressure."
+                ]
+            },
+            gas: {
+                name: "GAS",
+                colors: "bg-red-500/20 text-red-300 border-red-500/30",
+                points: [
+                    "Particles are widely spaced and move randomly.",
+                    "Forces of attraction are almost negligible.",
+                    "Moves rapidly in all directions with high kinetic energy.",
+                    "Expands to completely fill any container shape.",
+                    "<strong class='text-red-200'>Compressible:</strong> The piston can squeeze the gas into a smaller space."
+                ]
+            }
+        };
+
+        // Event Listeners for Container Shape
+        function updateShapeButtons(activeShape) {
+            containerShape = activeShape;
+            const buttons = { box: btnBox, vase: btnVase, star: btnStar };
+            for (let key in buttons) {
+                if (key === activeShape) {
+                    buttons[key].classList.add('border-blue-500', 'text-white');
+                    buttons[key].classList.remove('border-slate-600', 'text-slate-300');
+                } else {
+                    buttons[key].classList.remove('border-blue-500', 'text-white');
+                    buttons[key].classList.add('border-slate-600', 'text-slate-300');
+                }
+            }
+        }
+
+        btnBox.addEventListener('click', () => updateShapeButtons('box'));
+        btnVase.addEventListener('click', () => updateShapeButtons('vase'));
+        btnStar.addEventListener('click', () => updateShapeButtons('star'));
+
+        class Particle {
+            constructor(x, y, targetX, targetY) {
+                this.x = x;
+                this.y = y;
+                // For solid lattice (original rigid shape)
+                this.targetX = targetX;
+                this.targetY = targetY;
+                this.vx = 0;
+                this.vy = 0;
+                this.r = particleRadius;
+            }
+
+            update(temp, state) {
+                let t = temp / 100;
+
+                if (state === 'solid') {
+                    // Restoring force towards target (Spring) to maintain rigid shape
+                    const k = 0.1; 
+                    const damping = 0.85;
+                    
+                    let dx = this.targetX - this.x;
+                    let dy = this.targetY - this.y;
+                    
+                    this.vx += dx * k;
+                    this.vy += dy * k;
+                    
+                    this.vx *= damping;
+                    this.vy *= damping;
+
+                    // Temperature causes vibration
+                    let jitter = t * 2; 
+                    this.vx += (Math.random() - 0.5) * jitter;
+                    this.vy += (Math.random() - 0.5) * jitter;
+
+                } else if (state === 'liquid') {
+                    // Gravity pulls down
+                    this.vy += 0.3; 
+                    
+                    // Fluid drag/damping
+                    this.vx *= 0.95;
+                    this.vy *= 0.95;
+
+                    // Brownian motion based on temp
+                    let liquidEnergy = (t - 0.33) * 3; 
+                    if(liquidEnergy < 0) liquidEnergy = 0;
+                    this.vx += (Math.random() - 0.5) * liquidEnergy;
+                    this.vy += (Math.random() - 0.5) * liquidEnergy;
+
+                } else if (state === 'gas') {
+                    // High kinetic energy
+                    let gasEnergy = (t - 0.66) * 15 + 3; 
+                    
+                    let speed = Math.sqrt(this.vx*this.vx + this.vy*this.vy);
+                    if (speed < gasEnergy) {
+                        // Boost in a random direction if too slow
+                        let angle = Math.random() * Math.PI * 2;
+                        this.vx += Math.cos(angle) * 0.5;
+                        this.vy += Math.sin(angle) * 0.5;
+                    }
+                    
+                    // Very light drag
+                    this.vx *= 0.99;
+                    this.vy *= 0.99;
+                }
+
+                // Apply velocity
+                this.x += this.vx;
+                this.y += this.vy;
+
+                // --- DYNAMIC BOUNDARY CONSTRAINTS ---
+                const bottom = offsetY + containerHeight - this.r;
+                let leftBound = offsetX + this.r;
+                let rightBound = offsetX + containerWidth - this.r;
+
+                // Adjust side bounds based on shape
+                if (containerShape === 'vase') {
+                    let depth = this.y - offsetY;
+                    if (depth < 0) depth = 0;
+                    if (depth > containerHeight) depth = containerHeight;
+                    
+                    let inset = (depth / containerHeight) * 80; 
+                    leftBound = offsetX + inset + this.r;
+                    rightBound = offsetX + containerWidth - inset - this.r;
+                } else if (containerShape === 'star') {
+                    let relY = this.y - offsetY;
+                    if (relY < 0) relY = 0;
+                    if (relY > containerHeight) relY = containerHeight;
+                    
+                    let inset = 0;
+                    if (relY < 100) {
+                        inset = (relY / 100) * 80;
+                    } else if (relY < 200) {
+                        inset = 80 - ((relY - 100) / 100) * 80;
+                    } else {
+                        inset = ((relY - 200) / 100) * 80;
+                    }
+                    
+                    leftBound = offsetX + inset + this.r;
+                    rightBound = offsetX + containerWidth - inset - this.r;
+                }
+
+                // Side Collisions (Hard Bounds)
+                if (this.x < leftBound) { 
+                    this.x = leftBound; 
+                    if (this.vx < 0) this.vx *= -0.5; 
+                }
+                if (this.x > rightBound) { 
+                    this.x = rightBound; 
+                    if (this.vx > 0) this.vx *= -0.5; 
+                }
+                
+                // Floor boundary (Hard Bound)
+                if (this.y > bottom) { 
+                    this.y = bottom; 
+                    if (this.vy > 0) this.vy *= -0.8; 
+                }
+            }
+
+            draw(ctx, temp) {
+                // Color based on temperature
+                let r, g, b;
+                if (temp < 50) {
+                    let t = temp / 50;
+                    r = Math.floor(59 * (1-t) + 16 * t);
+                    g = Math.floor(130 * (1-t) + 185 * t);
+                    b = Math.floor(246 * (1-t) + 129 * t);
+                } else {
+                    let t = (temp - 50) / 50;
+                    r = Math.floor(16 * (1-t) + 239 * t);
+                    g = Math.floor(185 * (1-t) + 68 * t);
+                    b = Math.floor(129 * (1-t) + 68 * t);
+                }
+
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.r, 0, Math.PI * 2);
+                ctx.fillStyle = `rgb(${r}, ${g}, ${b})`;
+                ctx.fill();
+                
+                // Highlight
+                ctx.beginPath();
+                ctx.arc(this.x - 2, this.y - 2, this.r * 0.3, 0, Math.PI * 2);
+                ctx.fillStyle = 'rgba(255,255,255,0.4)';
+                ctx.fill();
+            }
+        }
+
+        function initParticles() {
+            particles = [];
+            
+            // Build a square solid block in the center.
+            let cols = 13;
+            let rows = Math.ceil(numParticles / cols);
+            let spacing = particleRadius * 2.2;
+            
+            let startX = offsetX + (containerWidth - (cols * spacing)) / 2 + particleRadius;
+            let startY = offsetY + containerHeight - (rows * spacing) + particleRadius;
+
+            let count = 0;
+            for (let r = 0; r < rows; r++) {
+                for (let c = 0; c < cols; c++) {
+                    if (count >= numParticles) break;
+                    let px = startX + c * spacing;
+                    let py = startY + r * spacing;
+                    particles.push(new Particle(px, py, px, py));
+                    count++;
+                }
+            }
+        }
+
+        function resolveCollisions() {
+            for (let i = 0; i < particles.length; i++) {
+                for (let j = i + 1; j < particles.length; j++) {
+                    let p1 = particles[i];
+                    let p2 = particles[j];
+                    let dx = p2.x - p1.x;
+                    let dy = p2.y - p1.y;
+                    let distSq = dx*dx + dy*dy;
+                    let minDist = p1.r + p2.r;
+                    
+                    if (distSq < minDist * minDist) {
+                        let dist = Math.sqrt(distSq);
+                        if (dist === 0) dist = 0.01;
+                        
+                        let overlap = minDist - dist;
+                        let nx = dx / dist;
+                        let ny = dy / dist;
+                        
+                        // Stronger push factor if heavily overlapping (crushed)
+                        let pushFactor = overlap > minDist * 0.1 ? 0.8 : 0.5;
+                        
+                        let pushX = nx * overlap * pushFactor;
+                        let pushY = ny * overlap * pushFactor;
+                        
+                        p1.x -= pushX; p1.y -= pushY;
+                        p2.x += pushX; p2.y += pushY;
+                        
+                        // Dampen to prevent energy explosion under high pressure
+                        p1.vx *= 0.95; p1.vy *= 0.95;
+                        p2.vx *= 0.95; p2.vy *= 0.95;
+                    }
+                }
+            }
+        }
+
+        function drawContainerAndPiston() {
+            // Draw Container Lines
+            ctx.strokeStyle = '#475569'; // Slate 600
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            
+            if (containerShape === 'box') {
+                ctx.moveTo(offsetX, offsetY);
+                ctx.lineTo(offsetX, offsetY + containerHeight);
+                ctx.lineTo(offsetX + containerWidth, offsetY + containerHeight);
+                ctx.lineTo(offsetX + containerWidth, offsetY);
+            } else if (containerShape === 'vase') {
+                let insetBottom = 80;
+                ctx.moveTo(offsetX, offsetY);
+                ctx.lineTo(offsetX + insetBottom, offsetY + containerHeight);
+                ctx.lineTo(offsetX + containerWidth - insetBottom, offsetY + containerHeight);
+                ctx.lineTo(offsetX + containerWidth, offsetY);
+            } else if (containerShape === 'star') {
+                ctx.moveTo(offsetX, offsetY);
+                ctx.lineTo(offsetX + 80, offsetY + 100);
+                ctx.lineTo(offsetX, offsetY + 200);
+                ctx.lineTo(offsetX + 80, offsetY + 300);
+                ctx.lineTo(offsetX + containerWidth - 80, offsetY + 300);
+                ctx.lineTo(offsetX + containerWidth, offsetY + 200);
+                ctx.lineTo(offsetX + containerWidth - 80, offsetY + 100);
+                ctx.lineTo(offsetX + containerWidth, offsetY);
+            }
+            ctx.stroke();
+
+            // --- DRAW PISTON ---
+            // Calculate dynamic piston head width so it fits perfectly inside angled containers
+            let pLeft = offsetX;
+            let pRight = offsetX + containerWidth;
+            
+            if (containerShape === 'vase') {
+                let depth = pistonY - offsetY;
+                let inset = (depth / containerHeight) * 80;
+                pLeft += inset;
+                pRight -= inset;
+            } else if (containerShape === 'star') {
+                let relY = pistonY - offsetY;
+                let inset = 0;
+                if (relY < 100) inset = (relY / 100) * 80;
+                else if (relY < 200) inset = 80 - ((relY - 100) / 100) * 80;
+                else inset = ((relY - 200) / 100) * 80;
+                pLeft += inset;
+                pRight -= inset;
+            }
+
+            // Piston Rod
+            ctx.fillStyle = '#334155';
+            ctx.fillRect(offsetX + containerWidth/2 - 15, 0, 30, pistonY);
+            
+            // Piston Head
+            ctx.beginPath();
+            ctx.moveTo(pLeft + 2, pistonY - 20);
+            ctx.lineTo(pRight - 2, pistonY - 20);
+            ctx.lineTo(pRight - 2, pistonY);
+            ctx.lineTo(pLeft + 2, pistonY);
+            ctx.closePath();
+            
+            ctx.fillStyle = '#64748b'; // Head color
+            ctx.fill();
+            
+            // Piston Bottom Line (glow/border)
+            ctx.strokeStyle = '#94a3b8';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(pLeft + 2, pistonY);
+            ctx.lineTo(pRight - 2, pistonY);
+            ctx.stroke();
+        }
+
+        function updateUI() {
+            let newState = 'solid';
+            if (temperature >= 33 && temperature < 66) newState = 'liquid';
+            if (temperature >= 66) newState = 'gas';
+
+            if (currentState !== newState) {
+                currentState = newState;
+                const info = stateInfo[currentState];
+                
+                // Update indicator badge
+                stateIndicator.className = `mb-4 inline-block px-4 py-2 rounded-lg font-bold text-lg border text-center transition-colors duration-300 ${info.colors}`;
+                stateIndicator.textContent = info.name;
+
+                // Update text points
+                behaviorList.innerHTML = '';
+                info.points.forEach(point => {
+                    const li = document.createElement('li');
+                    li.className = "flex items-start";
+                    li.innerHTML = `<span class="mr-2 mt-1 block w-1.5 h-1.5 rounded-full bg-slate-400 shrink-0"></span><span>${point}</span>`;
+                    behaviorList.appendChild(li);
+                });
+            }
+        }
+
+        function animate() {
+            temperature = parseInt(tempSlider.value);
+            updateUI();
+            
+            // Physics-based Piston Movement
+            let sliderPistonVal = parseInt(pistonSlider.value);
+            let targetPistonY = offsetY + (sliderPistonVal / 100) * (containerHeight - 10);
+            
+            // Downward force from the slider
+            let pistonForce = (targetPistonY - pistonY) * 0.2; 
+            let upwardForce = 0;
+
+            let iterations = currentState === 'gas' ? 2 : 5; // More iterations for incompressible states
+            
+            for (let p of particles) {
+                p.update(temperature, currentState);
+                
+                // Calculate resistance from particles against the piston
+                if (p.y < pistonY + p.r) {
+                    let overlap = (pistonY + p.r) - p.y;
+                    p.y = pistonY + p.r; // Hard physical boundary
+                    
+                    // Static pressure from being squished
+                    upwardForce += overlap * 3.0; 
+                    
+                    // Kinetic pressure from bouncing particles (gas/liquid)
+                    if (p.vy < 0) {
+                        upwardForce += Math.abs(p.vy) * 1.5;
+                        p.vy *= -0.5;
+                    }
+                    
+                    p.vy += 0.5; // Piston imparts slight downward momentum
+                }
+            }
+            
+            // Apply net forces to piston
+            pistonVy += (pistonForce - upwardForce) / 20; // Piston mass = 20
+            pistonVy *= 0.8; // Dampening friction
+            
+            // Cap piston speed to prevent visual glitching
+            pistonVy = Math.max(Math.min(pistonVy, 8), -8);
+            pistonY += pistonVy;
+            
+            // Hard boundaries for the piston itself
+            if (pistonY < offsetY) { pistonY = offsetY; pistonVy = 0; }
+            if (pistonY > offsetY + containerHeight - 10) { pistonY = offsetY + containerHeight - 10; pistonVy = 0; }
+
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            drawContainerAndPiston();
+            
+            for(let i=0; i<iterations; i++) {
+                resolveCollisions();
+            }
+
+            for (let p of particles) {
+                p.draw(ctx, temperature);
+            }
+
+            requestAnimationFrame(animate);
+        }
+
+        initParticles();
+        updateUI(); 
+        animate(); 
+
+    </script>
+</body>
+</html>
